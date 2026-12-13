@@ -1,0 +1,143 @@
+
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>128 Studio｜美甲尺寸管理</title>
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;padding:20px;
+  background:#faf7fc;color:#51465b;
+  font-family:-apple-system,BlinkMacSystemFont,sans-serif
+}
+main{max-width:520px;margin:auto}
+header{text-align:center;padding:24px 0}
+h1{color:#9275ad;margin:0}
+.sub{font-size:12px;letter-spacing:3px;color:#aa9ab7}
+.card{
+  background:white;padding:18px;margin:14px 0;
+  border-radius:18px;box-shadow:0 3px 15px #ddd3e544
+}
+input{
+  width:100%;padding:12px;margin:7px 0;
+  border:1px solid #e6ddec;border-radius:10px;
+  font-size:16px
+}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+button{
+  border:0;border-radius:10px;padding:12px;
+  background:#a78abd;color:white;font-size:15px;
+  margin:5px 2px;cursor:pointer
+}
+.secondary{background:#eee7f3;color:#69577a}
+.danger{background:#f3e5e9;color:#995e6c}
+.item{padding:12px 0;border-bottom:1px solid #eee}
+small{color:#9b8ca5}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>128 Studio</h1>
+<div class="sub">NAIL SIZE MANAGEMENT</div>
+<p>♡ 美甲尺寸管理 ♡</p>
+</header>
+
+<section class="card">
+<h3>新增客戶尺寸</h3>
+<input id="name" placeholder="客戶姓名">
+<p>左手尺寸（寬 × 長）</p>
+<div class="grid" id="fields"></div>
+<button onclick="add()">儲存尺寸</button>
+</section>
+
+<section class="card">
+<h3>客戶尺寸紀錄</h3>
+<div id="records"></div>
+</section>
+
+<section class="card">
+<h3>資料備份</h3>
+<button onclick="backup()">匯出 JSON 備份</button>
+<button class="secondary" onclick="document.getElementById('file').click()">匯入備份</button>
+<input id="file" type="file" accept=".json,application/json" hidden onchange="restore(event)">
+</section>
+</main>
+
+<script>
+const fingers=["大拇指","食指","中指","無名指","小指"];
+let data=JSON.parse(localStorage.getItem("128studio")||"[]");
+
+document.getElementById("fields").innerHTML=fingers.map((f,i)=>
+`<div><small>${f}</small>
+<input id="w${i}" type="number" step="0.01" placeholder="寬 cm">
+<input id="h${i}" type="number" step="0.01" placeholder="長 cm">
+</div>`).join("");
+
+function save(){
+ localStorage.setItem("128studio",JSON.stringify(data));
+ render();
+}
+function add(){
+ const name=document.getElementById("name").value.trim();
+ if(!name){alert("請輸入客戶姓名");return}
+ const sizes=fingers.map((f,i)=>({
+  finger:f,
+  width:document.getElementById("w"+i).value,
+  height:document.getElementById("h"+i).value
+ }));
+ data.push({id:Date.now(),name,sizes});
+ save();
+ document.getElementById("name").value="";
+ fingers.forEach((f,i)=>{
+  document.getElementById("w"+i).value="";
+  document.getElementById("h"+i).value="";
+ });
+ alert("已儲存！");
+}
+function remove(id){
+ if(confirm("確定刪除這筆紀錄？")){
+  data=data.filter(x=>x.id!==id);save();
+ }
+}
+function render(){
+ document.getElementById("records").innerHTML=data.length?
+ data.map(x=>`<div class="item">
+ <b>${escapeHTML(x.name)}</b>
+ <button class="danger" onclick="remove(${x.id})">刪除</button>
+ ${x.sizes.map(s=>`<div><small>${s.finger}：${s.width||"-"} × ${s.height||"-"} cm</small></div>`).join("")}
+ </div>`).join(""):"<small>目前尚無客戶紀錄</small>";
+}
+function escapeHTML(s){
+ return String(s).replace(/[&<>"']/g,c=>({
+ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+ }[c]));
+}
+function backup(){
+ const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
+ const a=document.createElement("a");
+ a.href=URL.createObjectURL(blob);
+ a.download="128-studio-backup.json";
+ a.click();
+ URL.revokeObjectURL(a.href);
+}
+function restore(e){
+ const file=e.target.files[0];
+ if(!file)return;
+ const reader=new FileReader();
+ reader.onload=()=>{
+  try{
+   const incoming=JSON.parse(reader.result);
+   if(!Array.isArray(incoming))throw Error();
+   data=incoming;save();alert("備份匯入成功！");
+  }catch(err){alert("檔案格式不正確");}
+  e.target.value="";
+ };
+ reader.readAsText(file);
+}
+render();
+</script>
+</body>
+</html>
